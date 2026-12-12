@@ -20,6 +20,7 @@ import kotlinx.coroutines.supervisorScope
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.data.extension.service.ExtensionStoreService
+import mihon.domain.extension.model.BuiltInExtensionStore
 import mihon.domain.extension.model.ExtensionStore
 import mihon.domain.extension.repository.ExtensionStoreRepository
 import tachiyomi.core.common.util.system.logcat
@@ -99,6 +100,14 @@ class ExtensionStoreRepositoryImpl(
     }
 
     override suspend fun upsert(store: ExtensionStore) {
+        if (!BuiltInExtensionStore.isBuiltIn(store)) {
+            val existing = database.extension_storeQueries.getAll(::extensionStoreMapper).awaitAsList()
+                .find { it.indexUrl == store.indexUrl }
+            if (existing != null && BuiltInExtensionStore.isBuiltIn(existing)) {
+                logcat(LogPriority.WARN) { "Refusing to change the signing key of the built-in store" }
+                return
+            }
+        }
         database.extension_storeQueries.upsert(
             indexUrl = store.indexUrl,
             name = store.name,

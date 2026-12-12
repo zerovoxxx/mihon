@@ -274,6 +274,16 @@ class ExtensionManager(
     }
 
     /**
+     * Like [installExtension], but always installs privately regardless of the installer preference,
+     * so no system install prompt is shown.
+     *
+     * @param extension The extension to be installed.
+     */
+    fun installExtensionPrivately(extension: Extension.Available): Flow<InstallStep> {
+        return installer.downloadAndInstall(extension, isUpdateForPrivatelyInstalled = true)
+    }
+
+    /**
      * Returns a flow of the installation process for the given extension. It will complete
      * once the extension is updated or throws an error. The process will be canceled if
      * unsubscribed before its completion.
