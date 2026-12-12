@@ -81,7 +81,8 @@ class RestoreBackupScreen(
                     navigator.pop()
                 },
             ) {
-                if (DeviceUtil.isMiui && DeviceUtil.isMiuiOptimizationDisabled()) {
+                // Reading the backup file may fail on MIUI if MIUI Optimization is disabled
+                if (DeviceUtil.isMiui && state.error is InvalidRestore) {
                     item {
                         WarningBanner(MR.strings.restore_miui_warning)
                     }

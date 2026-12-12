@@ -7,11 +7,13 @@
         <trust-anchors>
             <!-- Trust preinstalled CAs -->
             <certificates src="system" />
-
-            <!-- Additionally trust user added CAs -->
-            <certificates
-                src="user"
-                tools:ignore="AcceptsUserCertificates" />
         </trust-anchors>
     </base-config>
+
+    <!-- Additionally trust user added CAs in debuggable builds only -->
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
 </network-security-config>

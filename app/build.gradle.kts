@@ -119,6 +119,15 @@ android {
     }
 
     sourceSets {
+        getByName("main") {
+            // The Shizuku installer relies on hidden system APIs, so it's only packaged when requested
+            if (Config.includeShizuku) {
+                kotlin.directories.add("src/shizuku/java")
+                aidl.directories.add("src/shizuku/aidl")
+            } else {
+                kotlin.directories.add("src/shizukuNoop/java")
+            }
+        }
         getByName("nightly").res.directories.add("src/debug/res")
         getByName("benchmark").res.directories.add("src/debug/res")
     }
@@ -168,7 +177,7 @@ android {
     buildFeatures {
         viewBinding = true
         buildConfig = true
-        aidl = true
+        aidl = Config.includeShizuku
     }
 
     lint {
@@ -313,7 +322,9 @@ dependencies {
     implementation(libs.logcat)
 
     // Shizuku
-    implementation(libs.bundles.shizuku)
+    if (Config.includeShizuku) {
+        implementation(libs.bundles.shizuku)
+    }
 
     // String similarity
     implementation(libs.stringSimilarity)
@@ -446,5 +457,11 @@ androidComponents {
         // Only excluding in standard flavor because this breaks
         // Layout Inspector's Compose tree
         it.packaging.resources.excludes.add("META-INF/*.version")
+    }
+
+    if (Config.includeShizuku) {
+        onVariants { variant ->
+            variant.sources.manifests.addStaticManifestFile("src/shizuku/AndroidManifest.xml")
+        }
     }
 }

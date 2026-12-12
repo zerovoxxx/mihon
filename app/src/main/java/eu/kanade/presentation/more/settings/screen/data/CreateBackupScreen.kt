@@ -22,7 +22,6 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
-import eu.kanade.presentation.components.WarningBanner
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.backup.create.BackupCreator
@@ -83,7 +82,14 @@ class CreateBackupScreen : Screen() {
                             try {
                                 chooseBackupDir.launch(BackupCreator.getFilename())
                             } catch (_: ActivityNotFoundException) {
-                                context.toast(MR.strings.file_picker_error)
+                                // The file picker may be unavailable on MIUI if MIUI Optimization is disabled
+                                context.toast(
+                                    if (DeviceUtil.isMiui) {
+                                        MR.strings.restore_miui_warning
+                                    } else {
+                                        MR.strings.file_picker_error
+                                    },
+                                )
                             }
                         } else {
                             context.toast(MR.strings.backup_in_progress)
@@ -91,12 +97,6 @@ class CreateBackupScreen : Screen() {
                     }
                 },
             ) {
-                if (DeviceUtil.isMiui && DeviceUtil.isMiuiOptimizationDisabled()) {
-                    item {
-                        WarningBanner(MR.strings.restore_miui_warning)
-                    }
-                }
-
                 item {
                     SectionCard(MR.strings.label_library) {
                         Options(BackupOptions.libraryOptions, state, viewModel)

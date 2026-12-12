@@ -7,6 +7,12 @@ interface BuildConfig {
     val uploadCrashlyticsMapping: Boolean
     val enableUpdater: Boolean
     val includeDependencyInfo: Boolean
+
+    /**
+     * Whether to include the Shizuku extension installer, which relies on hidden system APIs.
+     * Disabled by default; enable with `-Pinclude-shizuku`.
+     */
+    val includeShizuku: Boolean
 }
 
 private enum class Distribution {
@@ -33,6 +39,8 @@ val Project.Config: BuildConfig get() = object : BuildConfig {
         ?: (distribution != Distribution.LOCAL)
 
     override val includeDependencyInfo: Boolean = project.flag("include-dependency-info") ?: false
+
+    override val includeShizuku: Boolean = project.flag("include-shizuku") ?: false
 }
 
 private val distributionNames = Distribution.entries.joinToString { it.name.lowercase() }

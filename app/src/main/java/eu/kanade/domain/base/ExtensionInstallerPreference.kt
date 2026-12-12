@@ -5,6 +5,7 @@ import eu.kanade.domain.base.BasePreferences.ExtensionInstaller
 import eu.kanade.tachiyomi.util.system.hasMiuiPackageInstaller
 import eu.kanade.tachiyomi.util.system.isShizukuInstalled
 import kotlinx.coroutines.CoroutineScope
+import mihon.app.shizuku.ShizukuSupport
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
@@ -18,11 +19,12 @@ class ExtensionInstallerPreference(
 
     override fun key() = "extension_installer"
 
-    val entries get() = ExtensionInstaller.entries.run {
-        if (context.hasMiuiPackageInstaller) {
-            filter { it != ExtensionInstaller.PACKAGEINSTALLER }
-        } else {
-            toList()
+    val entries get() = ExtensionInstaller.entries.filter {
+        when (it) {
+            ExtensionInstaller.PACKAGEINSTALLER -> !context.hasMiuiPackageInstaller
+            // Not available when the app is built without the Shizuku installer
+            ExtensionInstaller.SHIZUKU -> ShizukuSupport.IS_INCLUDED
+            else -> true
         }
     }
 
@@ -38,7 +40,8 @@ class ExtensionInstallerPreference(
                 if (context.hasMiuiPackageInstaller) return ExtensionInstaller.LEGACY
             }
             ExtensionInstaller.SHIZUKU -> {
-                if (!context.isShizukuInstalled) return defaultValue()
+                // Also falls back when the app is built without the Shizuku installer
+                if (!ShizukuSupport.IS_INCLUDED || !context.isShizukuInstalled) return defaultValue()
             }
             else -> {}
         }

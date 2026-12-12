@@ -42,7 +42,10 @@ class AppLanguageScreen : Screen() {
 
         val langs = remember { getLangs(context) }
         var currentLanguage by remember {
-            mutableStateOf(AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() ?: "")
+            // Some ROMs may throw a SecurityException when reading the app specific locales
+            val appLocales = runCatching { AppCompatDelegate.getApplicationLocales() }
+                .getOrElse { LocaleListCompat.getEmptyLocaleList() }
+            mutableStateOf(appLocales.get(0)?.toLanguageTag() ?: "")
         }
 
         LaunchedEffect(currentLanguage) {

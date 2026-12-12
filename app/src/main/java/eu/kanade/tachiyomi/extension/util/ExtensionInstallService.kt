@@ -10,11 +10,11 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.extension.installer.Installer
 import eu.kanade.tachiyomi.extension.installer.PackageInstallerInstaller
-import eu.kanade.tachiyomi.extension.installer.ShizukuInstaller
 import eu.kanade.tachiyomi.extension.util.ExtensionInstaller.Companion.EXTRA_DOWNLOAD_ID
 import eu.kanade.tachiyomi.util.system.getSerializableExtraCompat
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import logcat.LogPriority
+import mihon.app.shizuku.ShizukuSupport
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
@@ -47,12 +47,13 @@ class ExtensionInstallService : Service() {
         if (installer == null) {
             installer = when (installerUsed) {
                 BasePreferences.ExtensionInstaller.PACKAGEINSTALLER -> PackageInstallerInstaller(this)
-                BasePreferences.ExtensionInstaller.SHIZUKU -> ShizukuInstaller(this)
-                else -> {
-                    logcat(LogPriority.ERROR) { "Not implemented for installer $installerUsed" }
-                    stopSelf()
-                    return START_NOT_STICKY
-                }
+                BasePreferences.ExtensionInstaller.SHIZUKU -> ShizukuSupport.createInstaller(this)
+                else -> null
+            }
+            if (installer == null) {
+                logcat(LogPriority.ERROR) { "Not implemented for installer $installerUsed" }
+                stopSelf()
+                return START_NOT_STICKY
             }
         }
         installer!!.addToQueue(id, uri)

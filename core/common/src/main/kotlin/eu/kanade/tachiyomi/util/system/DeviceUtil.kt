@@ -1,47 +1,48 @@
 package eu.kanade.tachiyomi.util.system
 
-import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import androidx.core.content.getSystemService
-import logcat.LogPriority
-import tachiyomi.core.common.util.system.logcat
 
 object DeviceUtil {
 
+    /**
+     * Whether the device runs MIUI or HyperOS, based on public [Build] fields only.
+     */
     val isMiui: Boolean by lazy {
-        getSystemProperty("ro.miui.ui.version.name")?.isNotEmpty() ?: false
+        isMiui(Build.MANUFACTURER, Build.BRAND, Build.VERSION.INCREMENTAL)
     }
 
     /**
-     * Extracts the MIUI major version code from a string like "V12.5.3.0.QFGMIXM".
+     * Extracts the MIUI/HyperOS major version code from a string like "V12.5.3.0.QFGMIXM" or
+     * "OS2.0.104.0.VNCCNXM".
      *
-     * @return MIUI major version code (e.g., 13) or null if can't be parsed.
+     * @return MIUI/HyperOS major version code (e.g., 13) or null if can't be parsed.
      */
     val miuiMajorVersion: Int? by lazy {
         if (!isMiui) return@lazy null
 
-        Build.VERSION.INCREMENTAL
-            .substringBefore('.')
-            .trimStart('V')
-            .toIntOrNull()
+        parseMiuiMajorVersion(Build.VERSION.INCREMENTAL)
     }
 
-    @SuppressLint("PrivateApi")
-    fun isMiuiOptimizationDisabled(): Boolean {
-        val sysProp = getSystemProperty("persist.sys.miui_optimization")
-        if (sysProp == "0" || sysProp == "false") {
-            return true
-        }
+    private val XIAOMI_BRANDS = setOf("xiaomi", "redmi", "poco")
 
-        return try {
-            Class.forName("android.miui.AppOpsUtils")
-                .getDeclaredMethod("isXOptMode")
-                .invoke(null) as Boolean
-        } catch (e: Exception) {
-            false
-        }
+    // MIUI builds look like "V14.0.6.0.TMCCNXM", HyperOS builds like "OS1.0.5.0.UNCCNXM"
+    private val MIUI_INCREMENTAL_REGEX = Regex("""^(?:V|OS)(\d+)\.\d+""", RegexOption.IGNORE_CASE)
+
+    internal fun isMiui(manufacturer: String?, brand: String?, incremental: String?): Boolean {
+        val isXiaomiDevice = XIAOMI_BRANDS.any { it.equals(manufacturer, ignoreCase = true) } ||
+            XIAOMI_BRANDS.any { it.equals(brand, ignoreCase = true) }
+        return isXiaomiDevice && parseMiuiMajorVersion(incremental) != null
+    }
+
+    internal fun parseMiuiMajorVersion(incremental: String?): Int? {
+        if (incremental == null) return null
+        return MIUI_INCREMENTAL_REGEX.find(incremental.trim())
+            ?.groupValues
+            ?.get(1)
+            ?.toIntOrNull()
     }
 
     val isSamsung: Boolean by lazy {
@@ -97,17 +98,5 @@ object DeviceUtil {
         context.getSystemService<ActivityManager>()!!.getMemoryInfo(memInfo)
         val totalMemBytes = memInfo.totalMem
         return totalMemBytes < 3L * 1024 * 1024 * 1024
-    }
-
-    @SuppressLint("PrivateApi")
-    private fun getSystemProperty(key: String?): String? {
-        return try {
-            Class.forName("android.os.SystemProperties")
-                .getDeclaredMethod("get", String::class.java)
-                .invoke(null, key) as String
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "Unable to use SystemProperties.get()" }
-            null
-        }
     }
 }

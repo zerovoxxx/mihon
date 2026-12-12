@@ -7,7 +7,6 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.Extension
-import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
@@ -18,6 +17,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.offsetAt
 import kotlinx.datetime.toLocalDateTime
+import java.io.File
 import kotlin.time.Clock
 
 @Inject
@@ -25,19 +25,30 @@ class CrashLogUtil(
     private val context: Context,
     private val extensionManager: ExtensionManager,
     private val preferences: BasePreferences,
-    private val networkPreferences: NetworkPreferences,
 ) {
 
     suspend fun dumpLogs(exception: Throwable? = null) = withContext(Dispatchers.IO) {
         try {
-            val file = context.createFileInCacheDir("mihon_crash_logs.txt")
+            val file = context.createFileInCacheDir(CRASH_LOGS_FILE_NAME)
 
             file.appendText(getDebugInfo() + "\n\n")
             getExtensionsInfo()?.let { file.appendText("$it\n\n") }
             exception?.let { file.appendText("$it\n\n") }
 
-            val logPriority = if (networkPreferences.verboseLogging.get()) "V" else "E"
-            Runtime.getRuntime().exec("logcat *:$logPriority -d -v year -v zone -f ${file.absolutePath}").waitFor()
+            // The crash screen runs in its own process, so the logs of the process that crashed are
+            // only available from the snapshot saved by the exception handler
+            if (exception != null) {
+                crashedProcessLogsFile(context)
+                    .takeIf { it.exists() }
+                    ?.readText()
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { file.appendText("Logs before crash:\n$it\n\n") }
+            }
+
+            InMemoryLogcatLogger.installed()
+                ?.snapshotText()
+                ?.takeIf { it.isNotBlank() }
+                ?.let { file.appendText("Logs:\n$it\n") }
 
             val uri = file.getUriCompat(context)
             withContext(Dispatchers.Main) { context.startActivity(uri.toShareIntent(context, "text/plain")) }
@@ -105,6 +116,27 @@ class CrashLogUtil(
                 .joinToString("\n")
         } else {
             null
+        }
+    }
+
+    companion object {
+        private const val CRASH_LOGS_FILE_NAME = "mihon_crash_logs.txt"
+        private const val CRASHED_PROCESS_LOGS_FILE_NAME = "mihon_crashed_process_logs.txt"
+
+        private fun crashedProcessLogsFile(context: Context) = File(context.cacheDir, CRASHED_PROCESS_LOGS_FILE_NAME)
+
+        /**
+         * Saves the in-memory logs of the current process so they can be included in the crash logs
+         * exported from the crash screen, which runs in a separate process.
+         *
+         * Meant to be called from an uncaught exception handler, so it never throws.
+         */
+        fun saveCrashedProcessLogs(context: Context) {
+            try {
+                val logs = InMemoryLogcatLogger.installed()?.snapshotText().orEmpty()
+                crashedProcessLogsFile(context).writeText(logs)
+            } catch (_: Throwable) {
+            }
         }
     }
 }

@@ -235,10 +235,19 @@ object SettingsDataScreen : SearchableSettings {
                                     onCheckedChange = {
                                         scope.launch {
                                             if (!BackupRestoreWorker.isRunning(context.workManager)) {
-                                                if (DeviceUtil.isMiui && DeviceUtil.isMiuiOptimizationDisabled()) {
-                                                    context.toast(MR.strings.restore_miui_warning)
+                                                try {
+                                                    chooseBackup.launch(arrayOf("*/*"))
+                                                } catch (_: ActivityNotFoundException) {
+                                                    // The file picker may be unavailable on MIUI if MIUI
+                                                    // Optimization is disabled
+                                                    context.toast(
+                                                        if (DeviceUtil.isMiui) {
+                                                            MR.strings.restore_miui_warning
+                                                        } else {
+                                                            MR.strings.file_picker_error
+                                                        },
+                                                    )
                                                 }
-                                                chooseBackup.launch(arrayOf("*/*"))
                                             } else {
                                                 context.toast(MR.strings.restore_in_progress)
                                             }
